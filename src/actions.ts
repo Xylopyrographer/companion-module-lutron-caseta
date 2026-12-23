@@ -23,11 +23,17 @@ export async function UpdateActions(self: ModuleInstance): Promise<void> {
 				self.log('debug', `creating actions for ${areaName} ${device.Name}`)
 				const deviceKeyName = device.SerialNumber
 				if (isSwitch || isDimmer) {
-					deviceActions[`${deviceKeyName}_turn_on`] = createDimmerAction(self, areaName, device, 'on')
-					deviceActions[`${deviceKeyName}_turn_off`] = createDimmerAction(self, areaName, device, 'off')
+					deviceActions[`${deviceKeyName}_turn_on`] = createDimmerAction(self, areaName, device, isSwitch, 'on')
+					deviceActions[`${deviceKeyName}_turn_off`] = createDimmerAction(self, areaName, device, isSwitch, 'off')
 				}
 				if (isDimmer) {
-					deviceActions[`${deviceKeyName}_set_brightness`] = createDimmerAction(self, areaName, device, 'brightness')
+					deviceActions[`${deviceKeyName}_set_brightness`] = createDimmerAction(
+						self,
+						areaName,
+						device,
+						isSwitch,
+						'brightness',
+					)
 				}
 			} catch (err) {
 				self.log('error', `Error getting area for device ${device.Name}: ${(err as Error).message}`)
@@ -44,6 +50,7 @@ function createDimmerAction(
 	self: ModuleInstance,
 	areaName: string,
 	device: DeviceDefinition,
+	isSwitch: boolean,
 	actionType: 'on' | 'off' | 'brightness',
 ): CompanionActionDefinition {
 	const isOnOff = actionType === 'on' || actionType === 'off'
@@ -64,8 +71,6 @@ function createDimmerAction(
 	}
 
 	// Switches only turn on or off, so they have no fade time.
-	const isSwitch = SWITCH_DEVICE_TYPES.includes(device.DeviceType)
-
 	if (!isSwitch) {
 		options.push({
 			id: 'fade_time',

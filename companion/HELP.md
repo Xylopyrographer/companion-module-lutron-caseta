@@ -26,7 +26,7 @@ When first setting up a connection you will need to pair with the Caseta Smart B
 
 ### Plug-in dimmers in ON/OFF mode
 
-A Caseta plug-in dimmer can be set to ON/OFF mode in the Lutron app so that it can control a load that cannot be dimmed. The bridge still reports it as a dimmer. In this mode:
+A Caseta plug-in dimmer can be set to ON/OFF mode in the Lutron app so that it can control a load that cannot be dimmed. The bridge is expected to still report it as a dimmer, so the module treats it like any other dimmer. This has not been checked on a device in that mode. In this mode, expect:
 
 - Any brightness above 0% turns the device on, and 0% turns it off.
 - The fade time is ignored.
