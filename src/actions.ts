@@ -16,16 +16,24 @@ export async function UpdateActions(self: ModuleInstance): Promise<void> {
 			self.log('debug', `Device: ${device.Name}, type ${device.DeviceType}, model ${device.ModelNumber}`)
 			const isSwitch = SWITCH_DEVICE_TYPES.includes(device.DeviceType)
 			const isDimmer = DIMMER_DEVICE_TYPES.includes(device.DeviceType)
+			if (!isSwitch && !isDimmer) {
+				// Pico remotes and other non-light devices land here. Say so at info level, so a light that should be
+				// supported is not silently missing.
+				self.log('info', `${device.Name} (type ${device.DeviceType}) has no actions: this device type is not supported`)
+				return
+			}
+			if (!device.LocalZones?.[0]?.href) {
+				self.log('warn', `${device.Name} (type ${device.DeviceType}) has no zone to control, so it has no actions`)
+				return
+			}
 			try {
 				const response = await self.bridge?.getHref(device.AssociatedArea)
 
 				const areaName = (response as OneAreaDefinition).Area.Name
 				self.log('debug', `creating actions for ${areaName} ${device.Name}`)
 				const deviceKeyName = device.SerialNumber
-				if (isSwitch || isDimmer) {
-					deviceActions[`${deviceKeyName}_turn_on`] = createDimmerAction(self, areaName, device, isSwitch, 'on')
-					deviceActions[`${deviceKeyName}_turn_off`] = createDimmerAction(self, areaName, device, isSwitch, 'off')
-				}
+				deviceActions[`${deviceKeyName}_turn_on`] = createDimmerAction(self, areaName, device, isSwitch, 'on')
+				deviceActions[`${deviceKeyName}_turn_off`] = createDimmerAction(self, areaName, device, isSwitch, 'off')
 				if (isDimmer) {
 					deviceActions[`${deviceKeyName}_set_brightness`] = createDimmerAction(
 						self,

@@ -16,7 +16,7 @@ function device(serial: string, deviceType: string): DeviceDefinition {
 }
 
 // A stand-in for the module with just enough of a bridge to build and run actions
-async function buildActions(devices: DeviceDefinition[], statusCode = 200) {
+async function buildActions(devices: DeviceDefinition[], statusCode = 200, getHref?: () => Promise<unknown>) {
 	const requests: { url: string; command: Record<string, unknown> }[] = []
 	let definitions: Record<string, CompanionActionDefinition> = {}
 	const self = {
@@ -26,7 +26,7 @@ async function buildActions(devices: DeviceDefinition[], statusCode = 200) {
 			definitions = defs
 		},
 		bridge: {
-			getHref: async () => ({ Area: { Name: 'Room' } }),
+			getHref: getHref ?? (async () => ({ Area: { Name: 'Room' } })),
 			client: {
 				request: async (_type: string, url: string, body: { Command: Record<string, unknown> }) => {
 					requests.push({ url, command: body.Command })
@@ -108,6 +108,40 @@ describe('UpdateActions', () => {
 		const { definitions } = await buildActions([device('P1', 'Pico3Button'), device('B1', 'SmartBridge')])
 
 		expect(definitions).toEqual({})
+	})
+
+	it('says at info level that a device of an unsupported type has no actions', async () => {
+		const { self } = await buildActions([device('P1', 'Pico3Button')])
+
+		expect(self.log).toHaveBeenCalledWith(
+			'info',
+			'Device P1 (type Pico3Button) has no actions: this device type is not supported',
+		)
+	})
+
+	it('skips a supported device that has no zone, and says so', async () => {
+		const noZone = { ...device('S1', 'WallSwitch'), LocalZones: [] } as unknown as DeviceDefinition
+		const { self, definitions } = await buildActions([noZone, device('D1', 'WallDimmer')])
+
+		expect(Object.keys(definitions).sort()).toEqual(['D1_set_brightness', 'D1_turn_off', 'D1_turn_on'])
+		expect(self.log).toHaveBeenCalledWith('warn', expect.stringContaining('Device S1 (type WallSwitch) has no zone'))
+	})
+
+	it('drops only the device whose area lookup fails', async () => {
+		let calls = 0
+		const getHref = async () => {
+			calls++
+			if (calls === 1) throw new Error('lookup failed')
+			return { Area: { Name: 'Room' } }
+		}
+		const { self, definitions } = await buildActions(
+			[device('S1', 'WallSwitch'), device('D1', 'WallDimmer')],
+			200,
+			getHref,
+		)
+
+		expect(Object.keys(definitions).sort()).toEqual(['D1_set_brightness', 'D1_turn_off', 'D1_turn_on'])
+		expect(self.log).toHaveBeenCalledWith('error', 'Error getting area for device Device S1: lookup failed')
 	})
 
 	it('logs each device type and model at debug level', async () => {
